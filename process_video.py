@@ -11,5 +11,7 @@ for file in files:
     # print(file_name)
 #code for taking out file name and tutorial number form the title of the video
     subprocess.run(['ffmpeg','-i',f"videos/{file}",f"audios/{i}_{file_name}.mp3"])
+
     i+=1
+
 
