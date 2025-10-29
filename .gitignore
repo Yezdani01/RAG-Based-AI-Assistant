@@ -1,0 +1,5 @@
+# Ignore media files
+audios/
+videos/
+*.mp3
+*.mp4
