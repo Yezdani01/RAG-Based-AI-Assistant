@@ -26,7 +26,7 @@ question_embedding = create_embeddings([incoming_query])[0]
 # print(np.vstack(df['embedding'].values))
 #using np.vstack to get a 2d array and flatten() to get a flat array 
 # print(np.vstack(df['embedding']).shape)
-similarities = cosine_similarity(np.vstack(df["embedding"]),[question_embedding]).flatten()
+similarities = cosine_similarity(np.vstack(df["embedding"]),[question_embedding]).flatten() #type: ignore
 
 # print(similarities)   
 top_results = 5
