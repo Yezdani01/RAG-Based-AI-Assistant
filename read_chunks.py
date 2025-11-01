@@ -52,4 +52,6 @@ question_embedding = create_embeddings([incoming_query])[0]
 similarities = cosine_similarity(np.vstack(df["embedding"]),[question_embedding]).flatten()
 
 print(similarities)   
-print(similarities.argsort()[-3:])
+top_results = 3
+max_indx = similarities.argsort()[::-1][0:top_results]
+print(max_indx)
