@@ -34,7 +34,7 @@ for json_file in jsons:
         my_dict.append(chunk)
         # if i == 3:#reading just 3 chunks for now
         #     break
-    break
+    # break
 
 # print(my_dict)
 df = pd.DataFrame.from_records(my_dict)
