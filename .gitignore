@@ -8,3 +8,5 @@ videos/
 .DS_Store
 
 jsons/
+
+*.joblib
