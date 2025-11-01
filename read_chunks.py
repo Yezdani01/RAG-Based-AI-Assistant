@@ -11,7 +11,7 @@ def create_embeddings(text_list):
                             "input" : text_list}
                     )
     embedding = r.json()["embeddings"]
-    print(r.json())
+    # print(r.json())
 
     return embedding
 # a = create_embeddings(["cat sat on the mat","mat sat on the cat"])# print(a)
@@ -55,3 +55,5 @@ print(similarities)
 top_results = 3
 max_indx = similarities.argsort()[::-1][0:top_results]
 print(max_indx)
+new_df = df.loc[max_indx]
+print(new_df[["Title","Number","text"]])
