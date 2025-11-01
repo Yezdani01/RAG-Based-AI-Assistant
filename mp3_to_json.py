@@ -16,7 +16,7 @@ for audio in audios:
     result = model.transcribe(audio=f"audios/{audio}",language = "en",task = "translate",word_timestamps=False)
     chunks = []
     for segment in result["segments"]:
-        chunks.append({"Number":number,"Title":title,"start": segment["start"],"end":segment["end"],"text" : segment["text"]})
+        chunks.append({"Number":number,"Title":title,"start": segment["start"],"end":segment["end"],"text" : segment["text"]}) #type:ignore
 
     chunks_with_meta_data= {"chunks" : chunks,"text" : result["text"]}
 
