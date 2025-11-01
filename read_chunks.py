@@ -1,7 +1,9 @@
 import requests
 import os
 import json
+import numpy as np
 import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
 
 def create_embeddings(text_list):
     r = requests.post("http://localhost:11434/api/embed", 
@@ -13,8 +15,6 @@ def create_embeddings(text_list):
 
     return embedding
 # a = create_embeddings(["cat sat on the mat","mat sat on the cat"])# print(a)
-
-
 jsons = os.listdir("jsons")#our jsons which we created during our last steps i.e., the chunks 
 # print(jsons)
 my_dict = []
@@ -32,10 +32,24 @@ for json_file in jsons:
         chunk["embedding"] = embeddings[i]
         chunk_id += 1
         my_dict.append(chunk)
+        if i == 3:#reading just 3 chunks for now
+            break
     break
 
 # print(my_dict)
 df = pd.DataFrame.from_records(my_dict)
-print(df)
+# print(df)
+
+incoming_query = input("Ask a Question: ")
+question_embedding = create_embeddings([incoming_query])[0]
+# print(question_embedding)
 
 
+#finding similarities between question_embeddings with other embeddings 
+# print(np.vstack(df['embedding'].values))
+#using np.vstack to get a 2d array and flatten() to get a flat array 
+# print(np.vstack(df['embedding']).shape)
+similarities = cosine_similarity(np.vstack(df["embedding"]),[question_embedding]).flatten()
+
+print(similarities)   
+print(similarities.argsort()[-3:])
