@@ -21,7 +21,7 @@ my_dict = []
 chunk_id = 0
 
 for json_file in jsons:
-    with open(f"jsons/{json_file}") as f:
+    with open(f"newjsons/{json_file}") as f:
         content = json.load(f)
     print(f"Creating Embeddings for {json_file}")
     embeddings = create_embeddings([c['text'] for c in content['chunks']])
@@ -40,5 +40,6 @@ for json_file in jsons:
 df = pd.DataFrame.from_records(my_dict)
 # print(df)
 #using joblib to save the embeddings data 
-joblib.dump(df,"embeddings.joblib")
+# joblib.dump(df,"embeddings.joblib")
+joblib.dump(df,"new_embeddings.joblib")
 
