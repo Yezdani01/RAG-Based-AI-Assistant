@@ -14,6 +14,9 @@ def create_embeddings(text_list):
     # print(r.json())
 
     return embedding
+
+
+#tested the embedding model 
 # a = create_embeddings(["cat sat on the mat","mat sat on the cat"])# print(a)
 jsons = os.listdir("jsons")#our jsons which we created during our last steps i.e., the chunks 
 # print(jsons)
