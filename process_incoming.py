@@ -17,11 +17,14 @@ def create_embeddings(text_list):
 
 #sending a api request to ollama
 #https://ollama.com/library/llama3.2
+
+# https://ollama.com/library/llama3:8b
 def inference(prompt):
     r = requests.post("http://localhost:11434/api/generate", 
                     json = {
                         # "model" : "deepseek-r1",
-                        "model" : "llama3.2",
+                        # "model" : "llama3.2",
+                        "model" : "llama3:8b",
                             "prompt" : prompt,
                             "stream" : False
                             }
@@ -32,7 +35,8 @@ def inference(prompt):
 
 
 
-df = joblib.load("embeddings.joblib")
+# df = joblib.load("embeddings.joblib")
+df = joblib.load("/Users/hamzahamza/Desktop/RAG-Based-AI/embeddings.joblib")
 incoming_query = input("Ask a Question: ")
 question_embedding = create_embeddings([incoming_query])[0]
 # print(question_embedding)
