@@ -36,7 +36,8 @@ def inference(prompt):
 
 
 # df = joblib.load("embeddings.joblib")
-df = joblib.load("/Users/hamzahamza/Desktop/RAG-Based-AI/embeddings.joblib")
+# df = joblib.load("/Users/hamzahamza/Desktop/RAG-Based-AI/embeddings.joblib")
+df = joblib.load("/Users/hamzahamza/Desktop/RAG-Based-AI/new_embeddings.joblib")
 incoming_query = input("Ask a Question: ")
 question_embedding = create_embeddings([incoming_query])[0]
 # print(question_embedding)
@@ -59,7 +60,7 @@ new_df = df.loc[max_indx]
 #prompt for our LLM 
 
 prompt = f''' I had some videos data regarding study and students memory . Here are video subtitle chunks containing video title, video number , start time and  end time in seconds,the text at that time:
-{new_df[["Title","Number","text","start","end"]].to_json(orient = "records")}
+{new_df[["title","number","text","start","end"]].to_json(orient = "records")}
 "{incoming_query}"
 User asked this question related to the video chunks , you have to answer in a human way (dont mention the above format like how you are provided with chunks or subtitles etc, its just for you) where and how much content is taught in which video(in which video and at what timestamp) and guide the user to go to that particular video.If user asks unrelated question tell him that you can only answer questoins related to the Data present.
 '''
