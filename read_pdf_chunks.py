@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
 import joblib
 
+
 def create_embeddings(text_list):
     r = requests.post("http://localhost:11434/api/embed", 
                     json = {"model" : "bge-m3",
