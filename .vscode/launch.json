@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "Run EduRag",
+    "type": "debugpy",
+    "request": "launch",
+    "module": "streamlit",
+    "args": ["run", "UI/app.py"],
+    "cwd": "${workspaceFolder}",
+    "console": "integratedTerminal"
+  }]
+}

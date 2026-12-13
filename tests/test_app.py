@@ -1,0 +1,108 @@
+from pathlib import Path
+import os
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
+import pytest
+from streamlit.testing.v1 import AppTest
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'UI'))
+import process_incoming as engine
+
+
+def test_missing_key_never_calls_provider(monkeypatch):
+    monkeypatch.delenv('GROQ_API_KEY', raising=False)
+    with patch.object(engine, 'OpenAI') as client:
+        with pytest.raises(engine.DemoError, match='not configured'):
+            list(engine.process_query_stream('What is overfitting?'))
+        client.assert_not_called()
+
+
+def test_lecture_numbers_skip_five():
+    links = engine.video_links([{'source': 'video', 'lecture_id': 5, 'title': 'Stanford CME295 Transformers & LLMs 6', 'start': 62}])
+    assert links[0]['link'] == 'https://www.youtube.com/watch?v=k5Fh-UgTuCo&t=62'
+
+
+def test_rate_limit(monkeypatch):
+    monkeypatch.setenv('DEMO_REQUESTS_PER_MINUTE', '2')
+    engine._requests.clear()
+    engine.reserve_request(now=100)
+    engine.reserve_request(now=101)
+    with pytest.raises(engine.DemoError, match='busy'):
+        engine.reserve_request(now=102)
+    engine.reserve_request(now=161)
+    engine._requests.clear()
+
+
+def test_chat_sessions_are_separate():
+    a = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
+    assert not a.exception
+    assert not a.session_state['private_chat_store']
+    a.session_state['private_chat_store']['secret'] = {'title': 'Private test'}
+    b = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
+    assert not b.exception
+    assert 'secret' not in b.session_state['private_chat_store']
+    assert a.session_state['current_chat'] != b.session_state['current_chat']
+    old = a.session_state['current_chat']
+    a.button(key='new_chat_btn').click().run()
+    assert a.session_state['current_chat'] != old
+    a.button(key='theme_btn').click().run()
+    assert a.session_state['theme'] == 'light'
+    assert not a.exception
+
+
+def test_plain_stream_and_request_local_results(monkeypatch):
+    monkeypatch.setenv('GROQ_API_KEY', 'test-placeholder')
+    row = {'source': 'pdf', 'file_name': 'Notes.pdf', 'page': 2, 'text': 'Overfitting means fitting noise.', 'semantic_score': .9, 'lexical_score': .6}
+    class FakeStream:
+        def __enter__(self): return iter([SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=t))]) for t in ['Fits noise. ', '【1】']])
+        def __exit__(self, *args): pass
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert kwargs['base_url'] == 'https://api.groq.com/openai/v1'
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: FakeStream()))
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+    monkeypatch.setattr(engine, 'OpenAI', FakeClient)
+    monkeypatch.setattr(engine, 'retrieve', lambda *args: [row])
+    monkeypatch.setattr(engine, 'reserve_request', lambda: None)
+    first, second = engine.QueryResult(), engine.QueryResult()
+    assert ''.join(engine.process_query_stream('Overfitting?', result=first)) == 'Fits noise. 【1】'
+    assert first.answer == 'Fits noise. [1]'
+    assert first.sources[0]['label'] == 'Notes.pdf, page 2'
+    assert second.answer == '' and second.sources == []
+
+
+def test_provider_quota_error_is_safe(monkeypatch):
+    monkeypatch.setenv('GROQ_API_KEY', 'test-placeholder')
+    monkeypatch.setattr(engine, 'reserve_request', lambda: None)
+    monkeypatch.setattr(engine, 'retrieve', lambda *args: [{'source': 'pdf', 'file_name': 'Notes.pdf', 'page': 1, 'text': 'Notes', 'semantic_score': .9, 'lexical_score': .6}])
+    import httpx
+    def fail(**kwargs):
+        raise engine.RateLimitError('secret-provider-detail', response=httpx.Response(429, request=httpx.Request('GET', 'https://example.com')), body=None)
+    monkeypatch.setattr(engine, 'OpenAI', fail)
+    with pytest.raises(engine.DemoError, match='quota') as exc:
+        list(engine.process_query_stream('Overfitting?'))
+    assert 'secret-provider-detail' not in str(exc.value)
+
+
+def test_real_retrieval():
+    for question, expected in [('What is overfitting?', 'overfit'), ('Explain self attention', 'attention'), ('What is a confusion matrix?', 'confusion')]:
+        rows = engine.retrieve(question, limit=3)
+        assert any(expected in r['text'].lower() for r in rows), question
+
+
+def test_rename_and_delete_chat():
+    app = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
+    cid = app.session_state['current_chat']
+    app.button(key=f'menu_{cid}').click().run()
+    app.button(key=f'ren_{cid}').click().run()
+    app.text_input(key=f'ri_{cid}').input('Exam revision').run()
+    app.button(key=f'rsave_{cid}').click().run()
+    assert app.session_state['chat_titles'][cid] == 'Exam revision'
+    app.button(key=f'menu_{cid}').click().run()
+    app.button(key=f'del_{cid}').click().run()
+    assert cid not in app.session_state['chats']
+    assert cid not in app.session_state['private_chat_store']
+    assert app.session_state['current_chat'] != cid
+    assert not app.exception

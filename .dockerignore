@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!UI/
+!UI/app.py
+!UI/process_incoming.py
+!UI/chat_storage.py
+!data/
+!data/**
+!.streamlit/
+!.streamlit/config.toml
