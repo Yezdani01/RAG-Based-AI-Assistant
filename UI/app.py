@@ -2,6 +2,7 @@
 import os
 import time
 import uuid
+from starters import pick_starters
 import streamlit as st
 from chat_storage import save_chat, delete_chat, load_all_chats
 from process_incoming import QueryResult, DemoError, process_query_stream, retrieve, source_label
@@ -11,7 +12,7 @@ for key, value in {'chats': {}, 'chat_titles': {}, 'chat_order': [], 'theme': 'd
     if key not in st.session_state: st.session_state[key] = value
 load_all_chats()
 def new_chat():
-    st.session_state.idea_set = st.session_state.get('idea_set',-1)+1
+    st.session_state.starters = pick_starters(st.session_state.get('starters', ()))
     cid = str(uuid.uuid4())
     st.session_state.current_chat = cid
     st.session_state.chats[cid] = []
@@ -119,19 +120,12 @@ messages=st.session_state.chats[cid]
 prompt=None
 if not messages:
     st.markdown('<div class="hero"><div class="spark">✦</div><h1>What would you like to learn?</h1><p>Ask a question or try one of these from your course.</p></div>',unsafe_allow_html=True)
-    topics = [
-        (':material/psychology:', ['How does self-attention work?', 'Why do transformers need positional encoding?', 'What are queries, keys and values?']),
-        (':material/compare_arrows:', ['How do overfitting and underfitting differ?', 'How do precision and recall differ?', 'How do supervised and unsupervised learning differ?']),
-        (':material/quiz:', ['Quiz me on the confusion matrix, one question at a time.', 'Quiz me on training and validation sets.', 'Quiz me on the bias–variance tradeoff.']),
-        (':material/lightbulb:', ['Explain gradient descent with an example.', 'Explain tokenization with an example.', 'Explain reinforcement learning with an example.'])
-    ]
-    if st.button('More ideas',icon=':material/shuffle:',key='shuffle'):
-        st.session_state.idea_set = st.session_state.get('idea_set',0)+1
+    if st.button('More ideas',icon=':material/shuffle:',key='shuffle') or 'starters' not in st.session_state:
+        st.session_state.starters = pick_starters(st.session_state.get('starters', ()))
     with st.container(key='ideas'):
-        for i,(icon,questions) in enumerate(topics):
+        for i,(icon,q) in enumerate(st.session_state.starters):
             if i%2==0: cols=st.columns(2)
-            q=questions[(st.session_state.get('idea_set',0)+i)%len(questions)]
-            if cols[i%2].button(q,icon=icon,width='stretch',key=f'idea_{i}'):prompt=q
+            if cols[i%2].button(q,icon=f':material/{icon}:',width='stretch',key=f'idea_{i}'):prompt=q
 for message in messages:
     with st.chat_message(message['role'],avatar=':material/auto_awesome:' if message['role']=='assistant' else ':material/person:'):
         st.markdown(message['content'])

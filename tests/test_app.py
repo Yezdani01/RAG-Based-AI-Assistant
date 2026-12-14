@@ -117,3 +117,12 @@ def test_starters_rotate_without_sending_messages():
     app.button(key='new_chat_btn').click().run()
     assert second.isdisjoint(ideas())
     assert not any(app.session_state['chats'].values())
+
+
+def test_course_prompt_pool_and_theme_stability():
+    from starters import POOLS
+    assert len({q for pool in POOLS.values() for q in pool}) == 100
+    app = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
+    before = app.session_state['starters']
+    app.button(key='theme_btn').click().run()
+    assert before == app.session_state['starters']
