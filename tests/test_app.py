@@ -29,15 +29,32 @@ def test_lecture_numbers_skip_five():
     assert links[0]['link'] == 'https://www.youtube.com/watch?v=k5Fh-UgTuCo&t=62'
 
 
-def test_rate_limit(monkeypatch):
-    monkeypatch.setenv('DEMO_REQUESTS_PER_MINUTE', '2')
-    engine._requests.clear()
-    engine.reserve_request(now=100)
-    engine.reserve_request(now=101)
-    with pytest.raises(engine.DemoError, match='busy'):
-        engine.reserve_request(now=102)
-    engine.reserve_request(now=161)
-    engine._requests.clear()
+def test_concurrent_quota_and_daily_limit(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv('EDURAG_QUOTA_PATH', str(tmp_path / 'quota.sqlite3'))
+    monkeypatch.setenv('DEMO_REQUESTS_PER_MINUTE', '5')
+    monkeypatch.setenv('DEMO_REQUESTS_PER_DAY', '6')
+    monkeypatch.setenv('DEMO_TOKENS_PER_MINUTE', '7200')
+    monkeypatch.setenv('DEMO_TOKENS_PER_DAY', '160000')
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        admitted = list(pool.map(
+            lambda index: engine.reserve_request(900, str(index), now=100), range(100)
+        ))
+    assert sum(admitted) == 5
+    assert engine.reserve_request(900, 'visitor', now=161)
+    assert not engine.reserve_request(900, 'visitor', now=222)
+    assert engine.reserve_request(900, 'visitor', now=86561)
+
+
+def test_browser_and_token_limits(monkeypatch, tmp_path):
+    monkeypatch.setenv('EDURAG_QUOTA_PATH', str(tmp_path / 'quota.sqlite3'))
+    monkeypatch.setenv('DEMO_TOKENS_PER_MINUTE', '2500')
+    assert engine.reserve_request(1000, 'visitor', now=100)
+    assert engine.reserve_request(1000, 'visitor', now=101)
+    assert not engine.reserve_request(100, 'visitor', now=102)
+    assert not engine.reserve_request(600, 'other', now=102)
+    assert engine.reserve_request(500, 'other', now=103)
 
 
 def test_chat_sessions_are_separate():
@@ -71,7 +88,7 @@ def test_plain_stream_and_request_local_results(monkeypatch):
         def __exit__(self, *args): pass
     monkeypatch.setattr(engine, 'OpenAI', FakeClient)
     monkeypatch.setattr(engine, 'retrieve', lambda *args: [row])
-    monkeypatch.setattr(engine, 'reserve_request', lambda: None)
+    monkeypatch.setattr(engine, 'reserve_request', lambda *args: True)
     first, second = engine.QueryResult(), engine.QueryResult()
     assert ''.join(engine.process_query_stream('Overfitting?', result=first)) == 'Fits noise. 【1】'
     assert first.answer == 'Fits noise. [1]'
@@ -79,17 +96,36 @@ def test_plain_stream_and_request_local_results(monkeypatch):
     assert second.answer == '' and second.sources == []
 
 
-def test_provider_quota_error_is_safe(monkeypatch):
+def test_provider_quota_falls_back_and_pauses_requests(monkeypatch):
+    monkeypatch.setattr(engine, '_provider_cooldown', 0.0)
     monkeypatch.setenv('GROQ_API_KEY', 'test-placeholder')
-    monkeypatch.setattr(engine, 'reserve_request', lambda: None)
+    monkeypatch.setattr(engine, 'reserve_request', lambda *args: True)
     monkeypatch.setattr(engine, 'retrieve', lambda *args: [{'source': 'pdf', 'file_name': 'Notes.pdf', 'page': 1, 'text': 'Notes', 'semantic_score': .9, 'lexical_score': .6}])
     import httpx
     def fail(**kwargs):
         raise engine.RateLimitError('secret-provider-detail', response=httpx.Response(429, request=httpx.Request('GET', 'https://example.com')), body=None)
-    monkeypatch.setattr(engine, 'OpenAI', fail)
-    with pytest.raises(engine.DemoError, match='quota') as exc:
-        list(engine.process_query_stream('Overfitting?'))
-    assert 'secret-provider-detail' not in str(exc.value)
+    with patch.object(engine, 'OpenAI', side_effect=fail) as provider:
+        for _ in range(2):
+            result = engine.QueryResult()
+            answer = ''.join(engine.process_query_stream('Overfitting?', result=result))
+            assert 'relevant passage' in answer
+            assert 'secret-provider-detail' not in answer
+            assert result.sources[0]['label'] == 'Notes.pdf, page 1'
+        assert provider.call_count == 1
+
+
+def test_local_budget_falls_back_without_provider_call(monkeypatch):
+    monkeypatch.setenv('GROQ_API_KEY', 'test-placeholder')
+    monkeypatch.setattr(engine, 'reserve_request', lambda *args: False)
+    monkeypatch.setattr(engine, 'retrieve', lambda *args: [{
+        'source': 'pdf', 'file_name': 'Notes.pdf', 'page': 1, 'text': 'Relevant notes.',
+        'semantic_score': .9, 'lexical_score': .6,
+    }])
+    with patch.object(engine, 'OpenAI') as provider:
+        result = engine.QueryResult()
+        assert 'Relevant notes.' in ''.join(engine.process_query_stream('Overfitting?', result=result))
+        assert result.sources[0]['label'] == 'Notes.pdf, page 1'
+        provider.assert_not_called()
 
 
 def test_real_retrieval():

@@ -112,8 +112,8 @@ if configured():
         st.markdown('<div class="hero welcome-intro"><div class="spark">✦</div><div class="eyebrow">A little clarity. A lot of possibility.</div><h1>Your next discovery<br>starts here.</h1><p>A learning space built around you.<br>Let’s start with what we should call you.</p></div>', unsafe_allow_html=True)
         with st.container(key='welcome_card'):
             with st.form('welcome'):
-                name=st.text_input('Your name or nickname',max_chars=60,placeholder='What should we call you?')
-                st.caption('We’ll greet you by name and remember you on this browser. A nickname is welcome.')
+                name=st.text_input('Your name',max_chars=60,placeholder='Enter your name')
+                st.caption('We’ll greet you by name and remember you on this browser.')
                 accepted=st.form_submit_button('Start learning →',type='primary',width='stretch',disabled=not bool(identity.browser_id))
             with st.expander('Your name & privacy', icon=':material/lock:'):
                 st.caption('Other visitors cannot see your name.Your name is sent to EduRag AI through Groq with your questions for personalized replies. Chat text is not stored in this usage database. Anyone using this same browser may see your greeting.')
@@ -123,7 +123,7 @@ if configured():
             import unicodedata
             name=' '.join(name.split())
             if not name or any(unicodedata.category(c).startswith('C') for c in name):
-                st.error('Please enter a name or nickname.')
+                st.error('Please enter a name')
             else:
                 try:
                     uuid.UUID(identity.browser_id)

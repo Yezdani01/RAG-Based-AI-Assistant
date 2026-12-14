@@ -5,6 +5,10 @@ import hashlib
 import httpx
 import logging
 
+_client = httpx.Client(timeout=8, limits=httpx.Limits(
+    max_connections=15, max_keepalive_connections=10,
+))
+
 class TrackingUnavailable(Exception): pass
 
 def configured():
@@ -12,14 +16,13 @@ def configured():
 
 def request(method, table, *, params=None, data=None, representation=False):
     try:
-        with httpx.Client(timeout=8) as client:
-            r=client.request(method,os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'+table,
+        r=_client.request(method,os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'+table,
                 headers={'apikey':os.environ['SUPABASE_SECRET_KEY'],
                          'Authorization':'Bearer '+os.environ['SUPABASE_SECRET_KEY'],
                          'Prefer':'return=representation' if representation else 'return=minimal'},
                 params=params,json=data)
-            r.raise_for_status()
-            return r.json() if representation else None
+        r.raise_for_status()
+        return r.json() if representation else None
     except Exception as exc:
         response=getattr(exc,'response',None)
         code=None
@@ -34,13 +37,12 @@ def register(browser_id,name,visit_id):
     digest=hashlib.sha256(browser_id.encode()).hexdigest()
     # Upsert browser identity; the name never determines the unique visitor count.
     try:
-        with httpx.Client(timeout=8) as c:
-            r=c.post(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/edurag_visitors',
+        r=_client.post(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/edurag_visitors',
                 params={'on_conflict':'browser_hash'},headers={'apikey':os.environ['SUPABASE_SECRET_KEY'],
                 'Authorization':'Bearer '+os.environ['SUPABASE_SECRET_KEY'],
                 'Prefer':'resolution=merge-duplicates,return=representation'},
                 json={'browser_hash':digest,'display_name':name,'last_seen':datetime.now(timezone.utc).isoformat()})
-            r.raise_for_status(); visitor=r.json()[0]['id']
+        r.raise_for_status(); visitor=r.json()[0]['id']
         request('POST','edurag_visits',data={'id':visit_id,'visitor_id':visitor})
         return visitor
     except Exception as exc:raise TrackingUnavailable('Could not save your visit. Please try again.') from exc
