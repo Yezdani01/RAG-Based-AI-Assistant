@@ -95,12 +95,10 @@ def test_real_retrieval():
 def test_rename_and_delete_chat():
     app = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
     cid = app.session_state['current_chat']
-    app.button(key=f'menu_{cid}').click().run()
     app.button(key=f'ren_{cid}').click().run()
-    app.text_input(key=f'ri_{cid}').input('Exam revision').run()
-    app.button(key=f'rsave_{cid}').click().run()
+    app.text_input(key=f'ri_{cid}').input('Exam revision')
+    next(b for b in app.button if b.label == 'Save name').click().run()
     assert app.session_state['chat_titles'][cid] == 'Exam revision'
-    app.button(key=f'menu_{cid}').click().run()
     app.button(key=f'del_{cid}').click().run()
     assert cid not in app.session_state['chats']
     assert cid not in app.session_state['private_chat_store']
