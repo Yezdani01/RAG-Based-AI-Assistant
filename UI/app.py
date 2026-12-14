@@ -68,7 +68,7 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 @keyframes arrive {{from {{opacity:0;transform:translateY(8px);}}to {{opacity:1;transform:translateY(0);}}}}
 @media(max-width:640px) {{[data-testid="stMainBlockContainer"] {{padding:2rem 1rem 1rem;}}.hero {{padding-top:4vh;}}.hero h1 {{letter-spacing:-1px;}}}}
 @media(prefers-reduced-motion:reduce) {{*,*::before,*::after {{animation:none!important;transition:none!important;}}}}
-#MainMenu,footer,[data-testid="stAppDeployButton"] {{display:none;}}
+[data-testid="stToolbarActions"],#MainMenu,footer,[data-testid="stAppDeployButton"] {{display:none;}}
 .st-key-ideas button {{min-height:72px;text-align:left;justify-content:flex-start;padding:12px 18px;}}
 .st-key-ideas button span[data-testid="stIconMaterial"] {{color:{accent};}}
 .st-key-shuffle button {{border:0;background:transparent;min-height:32px;}}
