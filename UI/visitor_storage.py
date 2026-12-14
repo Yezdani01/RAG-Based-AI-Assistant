@@ -45,6 +45,23 @@ def register(browser_id,name,visit_id):
         return visitor
     except Exception as exc:raise TrackingUnavailable('Could not save your visit. Please try again.') from exc
 
+def returning_visitor(browser_id, visit_id):
+    """Restore only the visitor belonging to this browser's opaque identifier."""
+    uuid.UUID(browser_id)
+    digest = hashlib.sha256(browser_id.encode()).hexdigest()
+    rows = request('GET', 'edurag_visitors', params={
+        'browser_hash': 'eq.' + digest, 'select': 'id,display_name', 'limit': '1'
+    }, representation=True)
+    if not rows:
+        return None
+    visitor = rows[0]
+    from datetime import datetime, timezone
+    request('PATCH', 'edurag_visitors', params={'id': 'eq.' + visitor['id']},
+            data={'last_seen': datetime.now(timezone.utc).isoformat()})
+    request('POST', 'edurag_visits', data={'id': visit_id, 'visitor_id': visitor['id']})
+    return visitor
+
+
 def start_call(visitor_id):
     call_id=str(uuid.uuid4())
     request('POST','edurag_api_calls',data={'id':call_id,'visitor_id':visitor_id,'status':'attempted'})

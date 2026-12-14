@@ -167,6 +167,7 @@ def test_admin_gate_queries_nothing_before_login(monkeypatch):
 
 
 def test_admin_password_check(monkeypatch):
+    monkeypatch.delenv('EDURAG_ADMIN_PASSWORD', raising=False)
     import hashlib
     import admin_dashboard as admin
     monkeypatch.setenv('EDURAG_ADMIN_PASSWORD_SHA256',hashlib.sha256(b'long-test-password').hexdigest())
@@ -192,3 +193,39 @@ def test_admin_totals_and_logout(monkeypatch):
     assert metrics['Input tokens']=='900'
     next(b for b in app.button if b.label=='Sign out').click().run()
     assert not app.metric
+
+
+def test_welcome_and_returning_browser(monkeypatch):
+    import visitor_storage as storage
+    import visitor_identity
+    monkeypatch.setattr(storage, 'configured', lambda: True)
+    monkeypatch.setattr(visitor_identity, 'browser_identity', lambda **kw: SimpleNamespace(browser_id='0c511902-0123-4567-89ab-123456789abc'))
+    with patch.object(storage, 'returning_visitor', return_value=None) as restore, patch.object(storage, 'register', return_value='visitor-test') as register:
+        app = AppTest.from_file(str(ROOT/'UI/app.py')).run(timeout=30)
+        app.button(key='welcome_theme').click().run()
+        assert app.session_state['theme'] == 'light'
+        app.text_input[0].input('Amina <3')
+        next(b for b in app.button if b.label=='Start learning →').click().run()
+        assert not app.exception
+        assert any('Welcome, Amina &lt;3' in m.value for m in app.markdown)
+        app.button(key='new_chat_btn').click().run()
+        assert restore.call_count == 1 and register.call_count == 1
+    with patch.object(storage, 'returning_visitor', return_value={'id':'visitor-test','display_name':'Amina'}) as restore:
+        returning = AppTest.from_file(str(ROOT/'UI/app.py')).run(timeout=30)
+        assert not returning.exception
+        assert any('Welcome back, Amina' in m.value for m in returning.markdown)
+        returning.button(key='theme_btn').click().run()
+        assert restore.call_count == 1
+
+
+def test_restore_visitor_is_scoped_to_browser(monkeypatch):
+    import visitor_storage as storage
+    import hashlib
+    browser='0c511902-0123-4567-89ab-123456789abc'
+    with patch.object(storage,'request',side_effect=[[{'id':'known','display_name':'Amina'}],None,None]) as req:
+        assert storage.returning_visitor(browser,'visit')['display_name']=='Amina'
+        assert req.call_args_list[0].kwargs['params']['browser_hash']=='eq.'+hashlib.sha256(browser.encode()).hexdigest()
+        assert req.call_args_list[2].kwargs['data']=={'id':'visit','visitor_id':'known'}
+    with patch.object(storage,'request',return_value=[]) as req:
+        assert storage.returning_visitor(browser,'visit') is None
+        assert req.call_count==1

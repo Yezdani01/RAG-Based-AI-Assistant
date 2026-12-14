@@ -2,6 +2,7 @@
 import os
 import time
 import uuid
+from html import escape
 from starters import pick_starters
 import streamlit as st
 from chat_storage import save_chat, delete_chat, load_all_chats
@@ -43,7 +44,7 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 [data-testid="stChatInput"]:focus-within {{border-color:{accent}!important;box-shadow:0 0 0 3px {accent}20;}}
 [data-testid="stChatInput"] textarea {{font-size:16px!important;color:{text}!important;}}
 [data-testid="stChatInput"] > div, [data-testid="stChatInput"] > div > div {{background:{panel}!important;}}
-[data-testid="stChatInput"] textarea::placeholder {{color:{muted}!important;}}
+[data-testid="stTextInput"] input::placeholder, [data-testid="stChatInput"] textarea::placeholder {{color:{muted}!important;}}
 [data-testid="stSidebarCollapseButton"] button,[data-testid="stExpandSidebarButton"] button {{color:{muted}!important;}}
 [data-testid="stChatInputSubmitButton"] {{color:{accent}!important;}}
 [data-testid="stChatMessage"] {{background:transparent;border-radius:18px;padding:1.2rem .6rem;animation:arrive .28s ease-out;}}
@@ -59,6 +60,12 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 .hero .spark {{display:inline-grid;place-items:center;width:64px;height:64px;border:1px solid {accent}55;border-radius:22px;background:linear-gradient(135deg,{accent}25,{accent}05);color:{accent};font-size:2.1rem;margin-bottom:24px;}}
 .hero h1 {{font-size:clamp(2rem,5vw,3.2rem);font-weight:600;letter-spacing:-1.8px;margin:12px 0;line-height:1.15;}}
 .hero p {{color:{muted};max-width:460px;margin:0 auto;line-height:1.7;}}
+.st-key-welcome_card {{max-width:520px;margin:1.5rem auto;padding:clamp(20px,4vw,36px);background:{panel};border:1px solid {border};border-radius:24px;box-shadow:0 16px 60px #00000010;animation:arrive .5s ease-out;}}
+.st-key-welcome_card [data-testid="stTextInput"] input {{font-size:16px;}}
+.st-key-welcome_card [data-testid="stFormSubmitButton"] button {{width:100%;background:{accent};border-color:{accent};min-height:48px;}}
+.st-key-welcome_card [data-testid="stFormSubmitButton"] button p {{color:{bg};font-weight:600;}}
+.welcome-intro {{max-width:560px;margin:0 auto;}}
+.greeting {{color:{accent};font-size:clamp(1rem,2.5vw,1.25rem);font-weight:500;margin-bottom:12px;overflow-wrap:anywhere;}}
 .topline {{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid {border};padding-bottom:16px;margin-bottom:16px;color:{muted};font-size:.85rem;}}
 .badge {{border:1px solid {border};border-radius:30px;padding:5px 12px;color:{accent};font-size:.75rem;}}
 .thinking {{display:flex;align-items:center;gap:12px;color:{muted};padding:12px 0;}}
@@ -84,29 +91,45 @@ if st.query_params.get('page') == 'admin':
     st.stop()
 
 from visitor_identity import browser_identity
-from visitor_storage import configured, register, TrackingUnavailable
+from visitor_storage import configured, register, returning_visitor, TrackingUnavailable
 if configured():
     identity = browser_identity(key='browser_identity',default={'browser_id':None},on_browser_id_change=lambda:None)
     if 'visitor_id' not in st.session_state:
-        st.markdown('## Welcome to EduRag')
-        st.write('What should we call you?')
-        st.caption('Your name is required to personalize replies. Other visitors cannot see it. The project owner stores your name, a browser identifier, visits and API usage counts. Your name is also sent to Groq with your questions. We do not store your chat text in this usage database. You may use a nickname.')
-        with st.form('welcome'):
-            name=st.text_input('Your name or nickname',max_chars=60)
-            accepted=st.form_submit_button('Start learning',type='primary')
+        if identity.browser_id and st.session_state.get('checked_browser') != identity.browser_id:
+            try:
+                visitor = returning_visitor(identity.browser_id, str(uuid.uuid4()))
+                st.session_state.checked_browser = identity.browser_id
+                if visitor:
+                    st.session_state.visitor_id = visitor['id']
+                    st.session_state.display_name = visitor['display_name']
+                    st.session_state.returning = True
+                    st.rerun()
+            except (TrackingUnavailable, ValueError):
+                st.warning('We couldn’t restore your welcome just yet. Please try again.')
+                if st.button('Try again', icon=':material/refresh:'): st.rerun()
+                st.stop()
+        st.markdown('<div class="topline"><span>✦ EduRag · Your learning companion</span><span class="badge">Grounded in your course</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="hero welcome-intro"><div class="spark">✦</div><div class="eyebrow">A little clarity. A lot of possibility.</div><h1>Your next discovery<br>starts here.</h1><p>A learning space built around you.<br>Let’s start with what we should call you.</p></div>', unsafe_allow_html=True)
+        with st.container(key='welcome_card'):
+            with st.form('welcome'):
+                name=st.text_input('Your name or nickname',max_chars=60,placeholder='What should we call you?')
+                st.caption('We’ll greet you by name and remember you on this browser. A nickname is welcome.')
+                accepted=st.form_submit_button('Start learning →',type='primary',width='stretch',disabled=not bool(identity.browser_id))
+            with st.expander('Your name & privacy', icon=':material/lock:'):
+                st.caption('Other visitors cannot see your name.Your name is sent to EduRag AI through Groq with your questions for personalized replies. Chat text is not stored in this usage database. Anyone using this same browser may see your greeting.')
+            if st.button('Light appearance' if dark else 'Dark appearance',icon=':material/light_mode:' if dark else ':material/dark_mode:',key='welcome_theme'):
+                st.session_state.theme='light' if dark else 'dark';st.rerun()
         if accepted:
-            import re
             import unicodedata
             name=' '.join(name.split())
             if not name or any(unicodedata.category(c).startswith('C') for c in name):
                 st.error('Please enter a name or nickname.')
-            elif not identity.browser_id:
-                st.info('Preparing your browser session. Please try again in a moment.')
             else:
                 try:
                     uuid.UUID(identity.browser_id)
                     st.session_state.visitor_id=register(identity.browser_id,name,str(uuid.uuid4()))
                     st.session_state.display_name=name
+                    st.session_state.returning=False
                     st.rerun()
                 except (TrackingUnavailable,ValueError):st.error('Could not save your visit. Please try again shortly.')
         st.stop()
@@ -155,7 +178,9 @@ cid=st.session_state.current_chat
 messages=st.session_state.chats[cid]
 prompt=None
 if not messages:
-    st.markdown('<div class="hero"><div class="spark">✦</div><h1>What would you like to learn?</h1><p>Ask a question or try one of these from your course.</p></div>',unsafe_allow_html=True)
+    name = escape(st.session_state.get('display_name', ''))
+    greeting = ('Welcome back, ' if st.session_state.get('returning') else 'Welcome, ') + name if name else 'Your next discovery starts here'
+    st.markdown(f'<div class="hero"><div class="spark">✦</div><div class="greeting">{greeting}</div><h1>What would you like to learn?</h1><p>Ask a question or try one of these from your course.</p></div>',unsafe_allow_html=True)
     if st.button('More ideas',icon=':material/shuffle:',key='shuffle') or 'starters' not in st.session_state:
         st.session_state.starters = pick_starters(st.session_state.get('starters', ()))
     with st.container(key='ideas'):
@@ -182,7 +207,7 @@ with st.expander('Explore course materials',icon=':material/search:'):
             with st.spinner('Finding relevant passages…'):rows=retrieve(query,limit=3)
             for row in rows:st.markdown(f'**{source_label(row)}**');st.write(row['text'])
         except Exception:st.error('Search is temporarily unavailable. Please try again.')
-if not os.getenv('GROQ_API_KEY','').strip():st.info('Course search is available. AI answers need the owner’s Groq key.')
+if not os.getenv('GROQ_API_KEY','').strip():st.info('Course search is available. AI answers need the owner’s AI key.')
 user_input=st.chat_input('Ask anything about your course…',max_chars=2000) or prompt
 if user_input:
     if time.monotonic()-st.session_state.get('last_request_at',0)<10:
