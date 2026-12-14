@@ -104,3 +104,16 @@ def test_rename_and_delete_chat():
     assert cid not in app.session_state['private_chat_store']
     assert app.session_state['current_chat'] != cid
     assert not app.exception
+
+
+def test_starters_rotate_without_sending_messages():
+    app = AppTest.from_file(str(ROOT / 'UI/app.py')).run(timeout=30)
+    def ideas():
+        return {app.button(key=f'idea_{i}').label for i in range(4)}
+    first = ideas()
+    app.button(key='shuffle').click().run()
+    assert len(first) == 4 and first.isdisjoint(ideas())
+    second = ideas()
+    app.button(key='new_chat_btn').click().run()
+    assert second.isdisjoint(ideas())
+    assert not any(app.session_state['chats'].values())

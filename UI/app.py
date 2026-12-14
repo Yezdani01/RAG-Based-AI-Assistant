@@ -11,6 +11,7 @@ for key, value in {'chats': {}, 'chat_titles': {}, 'chat_order': [], 'theme': 'd
     if key not in st.session_state: st.session_state[key] = value
 load_all_chats()
 def new_chat():
+    st.session_state.idea_set = st.session_state.get('idea_set',-1)+1
     cid = str(uuid.uuid4())
     st.session_state.current_chat = cid
     st.session_state.chats[cid] = []
@@ -53,7 +54,7 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 .brand {{font-weight:700;font-size:1.45rem;letter-spacing:-.7px;color:{text};padding:10px 0;}}
 .brand span {{color:{accent};}}
 .eyebrow {{color:{accent};font-size:.75rem;letter-spacing:.16em;font-weight:700;text-transform:uppercase;}}
-.hero {{padding:9vh 0 2rem;text-align:center;animation:arrive .5s ease-out;}}
+.hero {{padding:2vh 0 .25rem;text-align:center;animation:arrive .5s ease-out;}}
 .hero .spark {{display:inline-grid;place-items:center;width:64px;height:64px;border:1px solid {accent}55;border-radius:22px;background:linear-gradient(135deg,{accent}25,{accent}05);color:{accent};font-size:2.1rem;margin-bottom:24px;}}
 .hero h1 {{font-size:clamp(2rem,5vw,3.2rem);font-weight:600;letter-spacing:-1.8px;margin:12px 0;line-height:1.15;}}
 .hero p {{color:{muted};max-width:460px;margin:0 auto;line-height:1.7;}}
@@ -68,6 +69,11 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 @media(max-width:640px) {{[data-testid="stMainBlockContainer"] {{padding:2rem 1rem 1rem;}}.hero {{padding-top:4vh;}}.hero h1 {{letter-spacing:-1px;}}}}
 @media(prefers-reduced-motion:reduce) {{*,*::before,*::after {{animation:none!important;transition:none!important;}}}}
 #MainMenu,footer,[data-testid="stAppDeployButton"] {{display:none;}}
+.st-key-ideas button {{min-height:72px;text-align:left;justify-content:flex-start;padding:12px 18px;}}
+.st-key-ideas button span[data-testid="stIconMaterial"] {{color:{accent};}}
+.st-key-shuffle button {{border:0;background:transparent;min-height:32px;}}
+.st-key-shuffle button p {{color:{accent};}}
+@media(max-width:640px) {{.hero .spark, .topline {{display:none;}} .hero {{padding:0;}} .st-key-ideas button {{min-height:52px;}}}}
 </style>''', unsafe_allow_html=True)
 
 with st.sidebar:
@@ -112,13 +118,20 @@ cid=st.session_state.current_chat
 messages=st.session_state.chats[cid]
 prompt=None
 if not messages:
-    st.markdown('<div class="hero"><div class="spark">✦</div><div class="eyebrow">Curiosity starts here</div><h1>Make the complex<br>feel simple.</h1><p>Explore your lectures, untangle a concept, and find answers with sources you can trust.</p></div>',unsafe_allow_html=True)
-    cols=st.columns(2)
-    examples=[('Understand a concept','Explain self-attention in simple terms.',':material/psychology:'),('Prepare for an exam','Explain overfitting and how to prevent it.',':material/school:')]
-    for col,(label,q,icon) in zip(cols,examples):
-        with col:
-            if st.button(label,icon=icon,use_container_width=True,help=q):prompt=q
-    st.caption('8 Stanford lectures · 5 Machine Learning units · 2,626 source passages')
+    st.markdown('<div class="hero"><div class="spark">✦</div><h1>What would you like to learn?</h1><p>Ask a question or try one of these from your course.</p></div>',unsafe_allow_html=True)
+    topics = [
+        (':material/psychology:', ['How does self-attention work?', 'Why do transformers need positional encoding?', 'What are queries, keys and values?']),
+        (':material/compare_arrows:', ['How do overfitting and underfitting differ?', 'How do precision and recall differ?', 'How do supervised and unsupervised learning differ?']),
+        (':material/quiz:', ['Quiz me on the confusion matrix, one question at a time.', 'Quiz me on training and validation sets.', 'Quiz me on the bias–variance tradeoff.']),
+        (':material/lightbulb:', ['Explain gradient descent with an example.', 'Explain tokenization with an example.', 'Explain reinforcement learning with an example.'])
+    ]
+    if st.button('More ideas',icon=':material/shuffle:',key='shuffle'):
+        st.session_state.idea_set = st.session_state.get('idea_set',0)+1
+    with st.container(key='ideas'):
+        for i,(icon,questions) in enumerate(topics):
+            if i%2==0: cols=st.columns(2)
+            q=questions[(st.session_state.get('idea_set',0)+i)%len(questions)]
+            if cols[i%2].button(q,icon=icon,width='stretch',key=f'idea_{i}'):prompt=q
 for message in messages:
     with st.chat_message(message['role'],avatar=':material/auto_awesome:' if message['role']=='assistant' else ':material/person:'):
         st.markdown(message['content'])
