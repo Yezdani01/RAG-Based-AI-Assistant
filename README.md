@@ -1,70 +1,65 @@
-# EduRag — course-grounded AI teaching assistant
+# EduRag
 
-This deployment copy comes from the final presentation project, not the older GitHub implementation. The original Desktop folder remains untouched.
+### An AI teaching assistant for learning from course materials
 
-EduRag searches 2,626 passages from eight Stanford CME295 lectures and five Machine Learning units, then uses Groq to explain the relevant material with source references. The original dark interface, chat list, rename/delete controls, and lecture clips are retained.
+EduRag helps students understand Machine Learning and Transformers through conversational answers grounded in lecture transcripts and study notes. It combines retrieval-augmented generation (RAG) with source references, so students can explore an explanation and check the material behind it.
 
-## Run locally
+**[Try the live demo](https://edurag-learning.streamlit.app/)**
 
-Use Python 3.13:
+No installation is needed. Open the demo, choose a suggested question, or ask about a topic from the course.
 
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env  # only for a new checkout; do not overwrite an existing .env
-# Edit .env privately and set GROQ_API_KEY.
-python -m streamlit run UI/app.py
-```
+## What you can do
 
-On the prepared Mac copy, double-click `run.command`, or open the folder in VS Code and use **Run EduRag**. The Python debugger extension is needed for the VS Code launch configuration. The terminal command works without it.
+- **Ask course questions** and receive concise, streamed answers with citations.
+- **Explore supporting sources** through expandable passages and available timestamped lecture links.
+- **Find a starting point** with four randomly selected questions from a pool of 100 course prompts.
+- **Study in different ways** with explanations, comparisons, worked examples, and one-question-at-a-time quizzes.
+- **Search the materials directly** to find relevant passages.
+- **Organize conversations** with new chats, rename controls, and deletion.
+- **Choose light or dark mode** in a responsive interface with a thinking animation while answers load.
 
-Without a Groq key, course search works but AI answers do not. The first search downloads the small BGE embedding model; later searches use the cached model. No OpenAI calls or OpenAI credits are used, even if a legacy OPENAI_API_KEY remains in the local .env.
+## Course collection
 
-## Deploy to Streamlit Community Cloud
+The indexed collection contains **2,626 passages** from eight Stanford CME295 lectures on Transformers and Large Language Models and five units of Machine Learning notes.
 
-1. Push the files in the prepared deployment package to a GitHub branch.
-2. Sign in at https://share.streamlit.io and choose Create app.
-3. Select the repository and deployment branch; entry point: `UI/app.py`.
-4. In Advanced settings, select Python 3.13 and add the following private secrets:
+Topics include attention, tokenization, embeddings, model training, reasoning, RAG, tool use, evaluation, classification, decision trees, SVMs, clustering, neural networks, CNNs, and reinforcement learning.
 
-```toml
-GROQ_API_KEY = "your-key"
-GROQ_MODEL = "openai/gpt-oss-20b"
-DEMO_REQUESTS_PER_MINUTE = "4"
-```
+Try asking
 
-5. Deploy and test a course question from a separate browser session. The resulting `https://…streamlit.app` URL is the public demo link.
+> How do precision and recall differ?
+>
+> Explain self-attention in simple terms.
+>
+> Quiz me on the confusion matrix, one question at a time.
 
-A free Community Cloud app can sleep after inactivity and needs time to wake up. It is a portfolio demo, not an uptime-guaranteed service. Groq's free limits apply to the entire organization, not each visitor; check https://console.groq.com/settings/limits. The application caps requests per server process, question length, context, and generated answer length. Do not enable paid usage without setting provider spend limits.
+## How it works
 
-Alternative: deploy this Dockerfile to a Python/container host. Configure `GROQ_API_KEY` as a server-side secret and use port 8501. This may require a paid hosting plan.
+1. **Retrieve** — The question is matched against the course collection using semantic embeddings and TF-IDF search.
+2. **Ground** — Relevant passages and a short conversation history provide context for the answer.
+3. **Generate** — A Groq-hosted language model streams a concise response.
+4. **Reference** — Supporting source passages and available lecture timestamps let students investigate further.
 
-## Privacy and behavior
+Retrieval runs locally on the application server. Short context windows and a completion limit help control token usage.
 
-- Chats live only in each browser's Streamlit session. A full refresh or ended session can clear them; they are not durable account history.
-- Archived personal chats, .env files, Windows virtual environments, original PDFs, and old scripts are excluded from the deployment package.
-- Relevant course extracts and recent conversation turns are sent to Groq to generate an answer. No API key is sent to the browser.
-- References are selected from retrieved passages. LLM answers can still be wrong; check the source excerpts.
-- Rate limits are in-memory and per process; use a shared gateway/limiter before scaling to multiple replicas.
+## Technology
 
-## Retrieval changes
+| Component | Technology |
+| --- | --- |
+| Interface | Python, Streamlit, custom CSS |
+| Semantic retrieval | FastEmbed, BAAI/bge-small-en-v1.5 |
+| Keyword retrieval | scikit-learn TF-IDF |
+| Answer generation | Groq API with openai/gpt-oss-20b |
+| Course index | JSON, NumPy |
+| Validation | pytest, Streamlit AppTest |
 
-The presentation build required a local Ollama BGE-M3 server. This portable copy rebuilds the same course text using BAAI/bge-small-en-v1.5 (384 dimensions), combined with TF-IDF matching. It never mixes the old 1,024-dimensional vectors with the new model. Retrieval behavior can differ from the presentation build. `data/index.json` checks the corpus hash and model identity.
+## About the demo
 
-To rebuild after changing the corpus:
+Conversations are private to the current browser session and can clear when the session ends. Relevant course passages and recent messages are sent to Groq to generate answers. AI answers can contain mistakes, so the supporting sources remain part of the learning experience.
 
-```sh
-python scripts/build_index.py
-```
+The demo focuses on the indexed course collection. Availability depends on hosting and the shared AI quota.
 
-`export_corpus.py` is only for the trusted original local joblib datasets; it needs the development requirements and those files. The deployed app reads JSON and NumPy, not pickle/joblib.
+---
 
-## Verification
+Built by **[Hamza](https://github.com/Yezdani01)**.
 
-```sh
-pip install -r requirements-dev.txt
-python -m pytest tests -q
-```
-
-Tests cover real retrieval, missing keys, provider quota errors, chat-session isolation, streaming result isolation, lecture mapping, rate limits, and chat controls. Mocked generation tests do not replace a live Groq test with the owner's key.
+**[Open EduRag](https://edurag-learning.streamlit.app/)**
