@@ -3,6 +3,7 @@ import os
 import uuid
 import hashlib
 import httpx
+import logging
 
 class TrackingUnavailable(Exception): pass
 
@@ -20,6 +21,12 @@ def request(method, table, *, params=None, data=None, representation=False):
             r.raise_for_status()
             return r.json() if representation else None
     except Exception as exc:
+        response=getattr(exc,'response',None)
+        code=None
+        if response is not None:
+            try: code=response.json().get('code')
+            except Exception: pass
+        logging.getLogger(__name__).warning('Database request failed: table=%s status=%s code=%s',table,getattr(response,'status_code',None),code)
         raise TrackingUnavailable('Usage storage is temporarily unavailable. Please try again shortly.') from exc
 
 def register(browser_id,name,visit_id):

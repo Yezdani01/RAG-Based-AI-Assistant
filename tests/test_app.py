@@ -145,3 +145,30 @@ def test_api_usage_records_one_attempt_and_one_outcome(monkeypatch):
     assert calls[1][2]['data']['input_tokens']==120
     assert calls[1][2]['data']['output_tokens']==42
     assert 'display_name' not in calls[0][2]['data']
+
+
+def test_identity_answer_does_not_call_provider(monkeypatch):
+    with patch.object(engine,'OpenAI') as client:
+        text=''.join(engine.process_query_stream('hey who am i',display_name='Amina'))
+        assert 'Amina' in text
+        client.assert_not_called()
+
+
+def test_admin_gate_queries_nothing_before_login(monkeypatch):
+    import admin_dashboard as admin
+    monkeypatch.setenv('EDURAG_ADMIN_PASSWORD_SHA256','a'*64)
+    with patch.object(admin,'request') as query:
+        app=AppTest.from_file(str(ROOT/'UI/app.py'))
+        app.query_params['page']='admin'
+        app.run(timeout=30)
+        assert not app.exception
+        query.assert_not_called()
+        assert not any('Browser users' in str(m) for m in app.metric)
+
+
+def test_admin_password_check(monkeypatch):
+    import hashlib
+    import admin_dashboard as admin
+    monkeypatch.setenv('EDURAG_ADMIN_PASSWORD_SHA256',hashlib.sha256(b'long-test-password').hexdigest())
+    assert admin.password_matches('long-test-password')
+    assert not admin.password_matches('wrong')

@@ -13,3 +13,5 @@
 
 !UI/visitor_storage.py
 !UI/visitor_identity.py
+
+!UI/admin_dashboard.py

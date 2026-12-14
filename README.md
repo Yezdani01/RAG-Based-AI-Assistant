@@ -54,7 +54,7 @@ Retrieval runs locally on the application server. Short context windows and a co
 
 ## About the demo
 
-Conversations stay in the current browser session and can clear when it ends. When visitor tracking is enabled, a name or nickname is required. The project owner stores the name, a browser identifier, visit times, and API usage statistics. Other visitors cannot access these records. Names are sent to Groq for personalized replies. Chat text is not stored in the usage database. Browser counts are estimates and can change when storage is cleared or devices change. Relevant course passages and recent messages are sent to Groq to generate answers. AI answers can contain mistakes, so the supporting sources remain part of the learning experience.
+Conversations stay in the current browser session and can clear when it ends. When visitor tracking is enabled, a name is required. Names are sent to EduRag AI through Groq for personalized replies. Chat text is not stored in the usage database. Browser counts are estimates and can change when storage is cleared or devices change. Relevant course passages and recent messages are sent to Groq to generate answers. AI answers can contain mistakes, so the supporting sources remain part of the learning experience.
 
 The demo focuses on the indexed course collection. Availability depends on hosting and the shared AI quota.
 

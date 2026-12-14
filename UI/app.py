@@ -78,6 +78,11 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 </style>''', unsafe_allow_html=True)
 
 
+if st.query_params.get('page') == 'admin':
+    from admin_dashboard import dashboard
+    dashboard()
+    st.stop()
+
 from visitor_identity import browser_identity
 from visitor_storage import configured, register, TrackingUnavailable
 if configured():
@@ -109,6 +114,8 @@ if configured():
 with st.sidebar:
     st.markdown('<div class="brand">✦ Edu<span>Rag</span></div>',unsafe_allow_html=True)
     st.caption('A little clarity. A lot of possibility.')
+    if st.session_state.get('display_name'):
+        st.write('Welcome, ' + st.session_state.display_name)
     if st.button('New conversation',icon=':material/edit_square:',key='new_chat_btn',type='primary',use_container_width=True):
         new_chat();st.rerun()
     st.space('small')
