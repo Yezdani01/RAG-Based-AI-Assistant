@@ -77,6 +77,35 @@ p,h1,h2,h3,label,[data-testid="stWidgetLabel"] p {{color:{text};}}
 @media(max-width:640px) {{.hero .spark, .topline {{display:none;}} .hero {{padding:0;}} .st-key-ideas button {{min-height:52px;}}}}
 </style>''', unsafe_allow_html=True)
 
+
+from visitor_identity import browser_identity
+from visitor_storage import configured, register, TrackingUnavailable
+if configured():
+    identity = browser_identity(key='browser_identity',default={'browser_id':None},on_browser_id_change=lambda:None)
+    if 'visitor_id' not in st.session_state:
+        st.markdown('## Welcome to EduRag')
+        st.write('What should we call you?')
+        st.caption('Your name is required to personalize replies. Other visitors cannot see it. The project owner stores your name, a browser identifier, visits and API usage counts. Your name is also sent to Groq with your questions. We do not store your chat text in this usage database. You may use a nickname.')
+        with st.form('welcome'):
+            name=st.text_input('Your name or nickname',max_chars=60)
+            accepted=st.form_submit_button('Start learning',type='primary')
+        if accepted:
+            import re
+            import unicodedata
+            name=' '.join(name.split())
+            if not name or any(unicodedata.category(c).startswith('C') for c in name):
+                st.error('Please enter a name or nickname.')
+            elif not identity.browser_id:
+                st.info('Preparing your browser session. Please try again in a moment.')
+            else:
+                try:
+                    uuid.UUID(identity.browser_id)
+                    st.session_state.visitor_id=register(identity.browser_id,name,str(uuid.uuid4()))
+                    st.session_state.display_name=name
+                    st.rerun()
+                except (TrackingUnavailable,ValueError):st.error('Could not save your visit. Please try again shortly.')
+        st.stop()
+
 with st.sidebar:
     st.markdown('<div class="brand">✦ Edu<span>Rag</span></div>',unsafe_allow_html=True)
     st.caption('A little clarity. A lot of possibility.')
@@ -160,7 +189,7 @@ if user_input:
         loading.markdown('<div class="thinking" role="status" aria-live="polite"><div class="orb"></div><span>Finding connections in your course…</span></div>',unsafe_allow_html=True)
         def stream_answer():
             first=True
-            for chunk in process_query_stream(user_input,history=history,result=result):
+            for chunk in process_query_stream(user_input,history=history,result=result,display_name=st.session_state.get('display_name'),visitor_id=st.session_state.get('visitor_id')):
                 if first:loading.empty();first=False
                 yield chunk
         try:st.write_stream(stream_answer())

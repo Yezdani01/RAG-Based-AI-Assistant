@@ -10,3 +10,6 @@
 !.streamlit/config.toml
 
 !UI/starters.py
+
+!UI/visitor_storage.py
+!UI/visitor_identity.py

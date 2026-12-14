@@ -1,0 +1,50 @@
+"""Private server-side analytics. Credentials never reach browser components."""
+import os
+import uuid
+import hashlib
+import httpx
+
+class TrackingUnavailable(Exception): pass
+
+def configured():
+    return bool(os.getenv('SUPABASE_URL') and os.getenv('SUPABASE_SECRET_KEY'))
+
+def request(method, table, *, params=None, data=None, representation=False):
+    try:
+        with httpx.Client(timeout=8) as client:
+            r=client.request(method,os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'+table,
+                headers={'apikey':os.environ['SUPABASE_SECRET_KEY'],
+                         'Authorization':'Bearer '+os.environ['SUPABASE_SECRET_KEY'],
+                         'Prefer':'return=representation' if representation else 'return=minimal'},
+                params=params,json=data)
+            r.raise_for_status()
+            return r.json() if representation else None
+    except Exception as exc:
+        raise TrackingUnavailable('Usage storage is temporarily unavailable. Please try again shortly.') from exc
+
+def register(browser_id,name,visit_id):
+    from datetime import datetime,timezone
+    digest=hashlib.sha256(browser_id.encode()).hexdigest()
+    # Upsert browser identity; the name never determines the unique visitor count.
+    try:
+        with httpx.Client(timeout=8) as c:
+            r=c.post(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/edurag_visitors',
+                params={'on_conflict':'browser_hash'},headers={'apikey':os.environ['SUPABASE_SECRET_KEY'],
+                'Authorization':'Bearer '+os.environ['SUPABASE_SECRET_KEY'],
+                'Prefer':'resolution=merge-duplicates,return=representation'},
+                json={'browser_hash':digest,'display_name':name,'last_seen':datetime.now(timezone.utc).isoformat()})
+            r.raise_for_status(); visitor=r.json()[0]['id']
+        request('POST','edurag_visits',data={'id':visit_id,'visitor_id':visitor})
+        return visitor
+    except Exception as exc:raise TrackingUnavailable('Could not save your visit. Please try again.') from exc
+
+def start_call(visitor_id):
+    call_id=str(uuid.uuid4())
+    request('POST','edurag_api_calls',data={'id':call_id,'visitor_id':visitor_id,'status':'attempted'})
+    return call_id
+
+def finish_call(call_id,status,usage=None):
+    from datetime import datetime,timezone
+    data={'status':status,'finished_at':datetime.now(timezone.utc).isoformat()}
+    if usage:data.update(input_tokens=usage.prompt_tokens,output_tokens=usage.completion_tokens)
+    request('PATCH','edurag_api_calls',params={'id':'eq.'+call_id},data=data)

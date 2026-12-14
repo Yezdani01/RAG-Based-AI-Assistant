@@ -10,6 +10,12 @@ sys.path.insert(0, str(ROOT / 'UI'))
 import process_incoming as engine
 
 
+@pytest.fixture(autouse=True)
+def isolate_browser_tracking(monkeypatch):
+    import visitor_storage
+    monkeypatch.setattr(visitor_storage, 'configured', lambda: False)
+
+
 def test_missing_key_never_calls_provider(monkeypatch):
     monkeypatch.delenv('GROQ_API_KEY', raising=False)
     with patch.object(engine, 'OpenAI') as client:
@@ -126,3 +132,16 @@ def test_course_prompt_pool_and_theme_stability():
     before = app.session_state['starters']
     app.button(key='theme_btn').click().run()
     assert before == app.session_state['starters']
+
+
+def test_api_usage_records_one_attempt_and_one_outcome(monkeypatch):
+    import visitor_storage as storage
+    calls=[]
+    monkeypatch.setattr(storage,'request',lambda method,table,**kwargs:calls.append((method,table,kwargs)))
+    call_id=storage.start_call('visitor-test')
+    storage.finish_call(call_id,'succeeded',SimpleNamespace(prompt_tokens=120,completion_tokens=42))
+    assert calls[0][2]['data']['status']=='attempted'
+    assert calls[1][2]['params']=={'id':'eq.'+call_id}
+    assert calls[1][2]['data']['input_tokens']==120
+    assert calls[1][2]['data']['output_tokens']==42
+    assert 'display_name' not in calls[0][2]['data']
