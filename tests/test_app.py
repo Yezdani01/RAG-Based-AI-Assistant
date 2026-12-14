@@ -172,3 +172,23 @@ def test_admin_password_check(monkeypatch):
     monkeypatch.setenv('EDURAG_ADMIN_PASSWORD_SHA256',hashlib.sha256(b'long-test-password').hexdigest())
     assert admin.password_matches('long-test-password')
     assert not admin.password_matches('wrong')
+
+
+def test_admin_totals_and_logout(monkeypatch):
+    import admin_dashboard as admin
+    monkeypatch.setenv('EDURAG_ADMIN_PASSWORD_SHA256','a'*64)
+    row={'id':'private-id','display_name':'Private test','first_seen':'2026-12-14','last_seen':'2026-12-14','visits':3,'api_attempts':5,'successful_calls':3,'failed_calls':1,'input_tokens':900,'output_tokens':120}
+    monkeypatch.setattr(admin,'request',lambda *a,**kw:[row])
+    import time
+    app=AppTest.from_file(str(ROOT/'UI/app.py'))
+    app.query_params['page']='admin'
+    app.session_state['admin_authenticated']=True
+    app.session_state['admin_expires']=time.monotonic()+100
+    app.run(timeout=30)
+    assert not app.exception
+    metrics={m.label:m.value for m in app.metric}
+    assert metrics['Returning browsers']=='1'
+    assert metrics['Pending / interrupted attempts']=='1'
+    assert metrics['Input tokens']=='900'
+    next(b for b in app.button if b.label=='Sign out').click().run()
+    assert not app.metric
