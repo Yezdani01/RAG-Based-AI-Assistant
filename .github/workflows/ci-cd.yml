@@ -2,7 +2,7 @@ name: EduRag CI/CD
 
 on:
   push:
-    branches: [edurag-demo]
+    branches: [edurag-demo,feature/ci-cd]
 
   pull_request:
     branches: [edurag-demo]
